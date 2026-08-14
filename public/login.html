@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Follow-Up Command Center — Log in</title>
+  <style>
+    :root {
+      --bg: #f2f3f6;
+      --surface: #ffffff;
+      --border: rgba(30, 41, 59, 0.10);
+      --text: #1a1d23;
+      --text-muted: #64707d;
+      --accent: #d97757;
+      --accent-hover: #c4643f;
+      --bad: #bc4b3c;
+      --bad-bg: #f6e2dc;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #16181d;
+        --surface: #1e2128;
+        --border: rgba(255, 255, 255, 0.08);
+        --text: #e7e9ec;
+        --text-muted: #8b93a1;
+        --accent: #e2916a;
+        --accent-hover: #eda583;
+        --bad: #e8836a;
+        --bad-bg: #3b2620;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    form {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px 28px;
+      width: 100%;
+      max-width: 320px;
+      box-shadow: 0 4px 14px rgba(16, 24, 40, 0.08);
+    }
+    h1 { font-size: 1.1rem; margin: 0 0 4px; }
+    p.sub { color: var(--text-muted); font-size: 0.85rem; margin: 0 0 20px; }
+    input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 1rem;
+      margin-bottom: 14px;
+    }
+    input:focus { outline: none; border-color: var(--accent); }
+    button {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: var(--accent-hover); }
+    .error {
+      display: none;
+      background: var(--bad-bg);
+      color: var(--bad);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.82rem;
+      margin-bottom: 14px;
+    }
+    .error.show { display: block; }
+  </style>
+</head>
+<body>
+  <form id="login-form">
+    <h1>Follow-Up Command Center</h1>
+    <p class="sub">Enter the password to continue.</p>
+    <div class="error" id="error">Incorrect password. Try again.</div>
+    <input type="password" id="password" placeholder="Password" autocomplete="current-password" autofocus required />
+    <button type="submit">Log in</button>
+  </form>
+  <script>
+    const form = document.getElementById("login-form");
+    const errorEl = document.getElementById("error");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errorEl.classList.remove("show");
+      const password = document.getElementById("password").value;
+      const res = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      if (res.ok) {
+        window.location.href = "/";
+      } else {
+        errorEl.classList.add("show");
+        document.getElementById("password").select();
+      }
+    });
+  </script>
+</body>
+</html>

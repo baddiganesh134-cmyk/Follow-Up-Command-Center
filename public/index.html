@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Follow-Up Command Center</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <svg style="display:none" aria-hidden="true">
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 2 L13.8 9.2 L21 11 L13.8 12.8 L12 20 L10.2 12.8 L3 11 L10.2 9.2 Z"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 L5 14 H11 L10 22 L19 10 H13 L13 2 Z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><line x1="20" y1="20" x2="15.5" y2="15.5"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20 C4.5 15.5 7.8 13.5 12 13.5 C16.2 13.5 19.5 15.5 19.5 20"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6 H9.5 L11.5 8.5 H21 V18.5 H3 Z"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><circle cx="8" cy="12" r="3"/><circle cx="16" cy="12" r="3"/><line x1="11" y1="12" x2="13" y2="12"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12.5" rx="3"/><path d="M8 17 L6.5 21 L12.5 17"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20 L4.3 16.8 L16.8 4.3 L19.7 7.2 L7.2 19.7 Z"/><line x1="14.5" y1="6.5" x2="17.5" y2="9.5"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><line x1="4.5" y1="7" x2="19.5" y2="7"/><path d="M9 7 V4.2 H15 V7"/><path d="M6.5 7 L7.6 21 H16.4 L17.5 7 Z"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M5 9 A8 8 0 1 1 6.5 17.5"/><polyline points="5,4 5,9 10,9"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="16" rx="2"/><line x1="3.5" y1="10" x2="20.5" y2="10"/><line x1="8" y1="2.5" x2="8" y2="6.5"/><line x1="16" y1="2.5" x2="16" y2="6.5"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/><line x1="4.9" y1="4.9" x2="7" y2="7"/><line x1="17" y1="17" x2="19.1" y2="19.1"/><line x1="4.9" y1="19.1" x2="7" y2="17"/><line x1="17" y1="7" x2="19.1" y2="4.9"/></symbol>
+    <symbol id="i-ticket" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="2"/><line x1="12" y1="7" x2="12" y2="17" stroke-dasharray="2 2"/></symbol>
+    <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M12 2 C16 6 16 13 12 20 C8 13 8 6 12 2 Z"/><circle cx="12" cy="9.5" r="1.4"/><path d="M8.5 16 L6 19"/><path d="M15.5 16 L18 19"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3,7 12,13 21,7"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></symbol>
+    <symbol id="i-block" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="5.5" y1="18.5" x2="18.5" y2="5.5"/></symbol>
+    <symbol id="i-document" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="13" y2="16"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="12" rx="2"/><polyline points="3,8 8,8 10,12 14,12 16,8 21,8"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><polyline points="5,13 9,17 19,7"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12,7 12,12 16,14"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="12" y1="7.5" x2="12" y2="13"/><circle cx="12" cy="16.3" r="0.9" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3 L21 19 H3 Z"/><line x1="12" y1="9" x2="12" y2="13.5"/><circle cx="12" cy="16.3" r="0.9" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 3 H5 V21 H9"/><polyline points="14,8 19,12 14,16"/><line x1="19" y1="12" x2="9" y2="12"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon"><svg class="icon"><use href="#i-sparkle"></use></svg></span>
+      <div>
+        <h1>Follow-Up Command Center</h1>
+        <p class="subtitle" id="subtitle">Your personal manager's daily radar</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <div class="health" id="health">
+        <span class="dot" id="health-dot"></span>
+        <span id="health-text">checking…</span>
+      </div>
+      <button type="button" id="logout-btn" class="icon-btn" title="Log out" hidden>
+        <svg class="icon"><use href="#i-logout"></use></svg>
+      </button>
+    </div>
+  </header>
+
+  <section class="stats" id="stats"></section>
+
+  <form id="capture-form" class="capture">
+    <span class="capture-icon"><svg class="icon"><use href="#i-bolt"></use></svg></span>
+    <input
+      id="capture-input"
+      type="text"
+      autocomplete="off"
+      placeholder="Type what you need to follow up on, then press Enter…"
+      autofocus
+    />
+    <span id="capture-status" class="capture-status"></span>
+  </form>
+
+  <section class="filters">
+    <div class="chip-group" id="status-chips"></div>
+    <select id="filter-category">
+      <option value="">All categories</option>
+    </select>
+    <label class="input-icon-wrap">
+      <svg class="icon"><use href="#i-user"></use></svg>
+      <input id="filter-person" type="text" placeholder="Person" />
+    </label>
+    <label class="input-icon-wrap">
+      <svg class="icon"><use href="#i-folder"></use></svg>
+      <input id="filter-project" type="text" placeholder="Project" />
+    </label>
+    <label class="input-icon-wrap">
+      <svg class="icon"><use href="#i-search"></use></svg>
+      <input id="filter-search" type="text" placeholder="Search…" />
+    </label>
+  </section>
+
+  <main id="task-list" class="task-list">
+    <div class="skeleton-list" id="skeleton-list">
+      <div class="card skeleton"><div class="card-row"><div class="skeleton-block avatar"></div><div class="card-main"><div class="skeleton-line w-60"></div><div class="skeleton-line w-40"></div></div></div></div>
+      <div class="card skeleton"><div class="card-row"><div class="skeleton-block avatar"></div><div class="card-main"><div class="skeleton-line w-60"></div><div class="skeleton-line w-40"></div></div></div></div>
+      <div class="card skeleton"><div class="card-row"><div class="skeleton-block avatar"></div><div class="card-main"><div class="skeleton-line w-60"></div><div class="skeleton-line w-40"></div></div></div></div>
+    </div>
+    <div class="empty-state" id="empty-state" hidden>
+      <svg class="icon icon-xl"><use href="#i-inbox"></use></svg>
+      <p class="empty-title">Nothing here</p>
+      <p class="empty-sub">Capture something above, or adjust your filters.</p>
+    </div>
+  </main>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
