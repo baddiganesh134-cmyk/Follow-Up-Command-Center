@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Personal manager follow-up command center: quick-capture natural language tasks, AI-structured, dashboard reminders.",
   "engines": {
-    "node": ">=18"
+    "node": "20.x"
   },
   "scripts": {
     "start": "node src/server.js",
