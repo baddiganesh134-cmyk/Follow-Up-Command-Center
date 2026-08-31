@@ -275,10 +275,12 @@ els.personList.addEventListener("click", (e) => {
   loadTasks();
 });
 
+const BULLET = "• ";
+
 function openAddPersonModal() {
   els.addPersonModal.hidden = false;
   els.addPersonName.value = "";
-  els.addPersonTopics.value = "1. ";
+  els.addPersonTopics.value = BULLET;
   els.addPersonName.focus();
 }
 
@@ -303,15 +305,14 @@ els.addPersonTopics.addEventListener("keydown", (e) => {
   const cursor = el.selectionStart;
   const before = el.value.slice(0, cursor);
   const after = el.value.slice(el.selectionEnd);
-  const nextNumber = before.split("\n").length + 1;
-  const insertion = `\n${nextNumber}. `;
+  const insertion = `\n${BULLET}`;
   el.value = before + insertion + after;
   const newCursor = cursor + insertion.length;
   el.setSelectionRange(newCursor, newCursor);
 });
 
 function stripNumbering(line) {
-  return line.replace(/^\s*\d+\.\s*/, "").trim();
+  return line.replace(/^\s*[•\-*]\s*/, "").replace(/^\s*\d+\.\s*/, "").trim();
 }
 
 els.addPersonForm.addEventListener("submit", async (e) => {
