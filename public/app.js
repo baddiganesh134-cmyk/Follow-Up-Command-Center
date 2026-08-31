@@ -7,17 +7,16 @@ const els = {
   healthDot: document.getElementById("health-dot"),
   healthText: document.getElementById("health-text"),
   statusChips: document.getElementById("status-chips"),
-  filterCategory: document.getElementById("filter-category"),
   filterPerson: document.getElementById("filter-person"),
   filterProject: document.getElementById("filter-project"),
   filterSearch: document.getElementById("filter-search"),
-  stats: document.getElementById("stats"),
   taskList: document.getElementById("task-list"),
   skeletonList: document.getElementById("skeleton-list"),
   emptyState: document.getElementById("empty-state"),
   toastContainer: document.getElementById("toast-container"),
   subtitle: document.getElementById("subtitle"),
   logoutBtn: document.getElementById("logout-btn"),
+  personList: document.getElementById("person-list"),
 };
 
 const uiState = {
@@ -26,13 +25,10 @@ const uiState = {
   notesCache: new Map(),
 };
 
-const STATUS_CHIPS = [
-  { key: "active", status: "", includeDone: false, label: "Active" },
-  { key: "open", status: "open", includeDone: false, label: "Open" },
-  { key: "blocked", status: "blocked", includeDone: false, label: "Blocked" },
-  { key: "inbox", status: "", includeDone: false, unparsed: true, label: "Inbox" },
-  { key: "done", status: "done", includeDone: false, label: "Done" },
-  { key: "all", status: "", includeDone: true, label: "All" },
+const STATUS_TABS = [
+  { key: "open", status: "open", label: "Open" },
+  { key: "blocked", status: "blocked", label: "Blocked" },
+  { key: "done", status: "done", label: "Done" },
 ];
 
 const CATEGORY_OPTIONS = [
@@ -75,7 +71,7 @@ function icon(name, extraClass) {
   return `<svg class="icon${extraClass ? " " + extraClass : ""}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
 }
 
-const state = { statusChipKey: "active" };
+const state = { statusTabKey: "open" };
 
 function escapeHtml(str) {
   if (str === null || str === undefined) return "";
@@ -99,6 +95,18 @@ function initials(name) {
     .slice(0, 2)
     .map((w) => w[0].toUpperCase())
     .join("");
+}
+
+function truncate(str, n) {
+  if (!str) return "";
+  return str.length > n ? str.slice(0, n - 1) + "…" : str;
+}
+
+function shortDate(value) {
+  if (!value) return null;
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
 const AVATAR_PALETTE = [
@@ -158,46 +166,31 @@ els.logoutBtn.addEventListener("click", async () => {
   window.location.href = "/login.html";
 });
 
-async function loadCategories() {
-  try {
-    const { categories } = await fetchJson("/api/meta/categories");
-    for (const c of categories) {
-      const opt = document.createElement("option");
-      opt.value = c;
-      opt.textContent = `${CATEGORY_ICONS[c] || ""} ${c}`.trim();
-      els.filterCategory.appendChild(opt);
-    }
-  } catch {
-    /* filters remain usable without categories */
-  }
-}
-
-function renderStatusChips() {
-  els.statusChips.innerHTML = STATUS_CHIPS.map(
-    (c) =>
-      `<button type="button" class="chip ${state.statusChipKey === c.key ? "active" : ""}" data-key="${c.key}">${c.label}</button>`
+function renderTabs(counts) {
+  els.statusChips.innerHTML = STATUS_TABS.map(
+    (t) => `
+      <button type="button" class="tab ${state.statusTabKey === t.key ? "active" : ""}" data-key="${t.key}">
+        ${t.label} <span class="tab-count">${counts[t.key] || 0}</span>
+      </button>`
   ).join("");
 }
 
 els.statusChips.addEventListener("click", (e) => {
-  const btn = e.target.closest(".chip");
+  const btn = e.target.closest(".tab");
   if (!btn) return;
-  state.statusChipKey = btn.dataset.key;
-  renderStatusChips();
-  refresh();
+  state.statusTabKey = btn.dataset.key;
+  els.statusChips.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b === btn));
+  loadTasks();
 });
 
-function activeChip() {
-  return STATUS_CHIPS.find((c) => c.key === state.statusChipKey) || STATUS_CHIPS[0];
+function activeTab() {
+  return STATUS_TABS.find((t) => t.key === state.statusTabKey) || STATUS_TABS[0];
 }
 
 function currentFilters() {
-  const chip = activeChip();
+  const tab = activeTab();
   const params = new URLSearchParams();
-  if (chip.status) params.set("status", chip.status);
-  if (chip.includeDone) params.set("include_done", "true");
-  if (chip.unparsed) params.set("unparsed", "true");
-  if (els.filterCategory.value) params.set("category", els.filterCategory.value);
+  params.set("status", tab.status);
   if (els.filterPerson.value.trim()) params.set("person", els.filterPerson.value.trim());
   if (els.filterProject.value.trim()) params.set("project", els.filterProject.value.trim());
   if (els.filterSearch.value.trim()) params.set("q", els.filterSearch.value.trim());
@@ -210,40 +203,68 @@ async function loadTasks() {
   renderTasks(tasks);
 }
 
-async function loadStats() {
+async function loadOverview() {
   try {
-    const { tasks } = await fetchJson(`${API}?include_done=false`);
-    const s = { overdue: 0, dueToday: 0, blocked: 0, open: 0 };
+    const { tasks } = await fetchJson(`${API}?include_done=true`);
+    const counts = { open: 0, blocked: 0, done: 0 };
+    let overdue = 0;
+    let dueToday = 0;
     for (const t of tasks) {
-      if (t.is_overdue) s.overdue++;
-      else if (t.is_due_today) s.dueToday++;
-      else if (t.status === "blocked") s.blocked++;
-      else s.open++;
+      counts[t.status] = (counts[t.status] || 0) + 1;
+      if (t.is_overdue) overdue++;
+      else if (t.is_due_today) dueToday++;
     }
-    renderStats(s);
+    renderTabs(counts);
+    updateGreeting({ overdue, dueToday, blocked: counts.blocked });
+    renderPersonPanel(tasks.filter((t) => t.status !== "done"));
   } catch {
-    /* leave last-known stats on screen */
+    /* leave last-known overview on screen */
   }
 }
 
-function renderStats(s) {
-  const pills = [
-    { key: "overdue", label: "Overdue", value: s.overdue },
-    { key: "due-today", label: "Due today", value: s.dueToday },
-    { key: "blocked", label: "Blocked", value: s.blocked },
-    { key: "open", label: "Open", value: s.open },
-  ];
-  els.stats.innerHTML = pills
-    .map(
-      (p) => `
-        <div class="stat-pill ${p.key}">
-          <span class="stat-count">${p.value}</span>
-          <span class="stat-label">${p.label}</span>
-        </div>`
-    )
+function renderPersonPanel(tasks) {
+  const groups = new Map();
+  for (const t of tasks) {
+    if (!t.person) continue;
+    if (!groups.has(t.person)) groups.set(t.person, []);
+    groups.get(t.person).push(t);
+  }
+
+  if (!groups.size) {
+    els.personList.innerHTML = `<p class="person-empty">No one assigned yet.</p>`;
+    return;
+  }
+
+  const names = [...groups.keys()].sort((a, b) => groups.get(b).length - groups.get(a).length);
+  els.personList.innerHTML = names
+    .map((name) => {
+      const items = groups.get(name);
+      return `
+        <div class="person-card" data-person="${escapeHtml(name)}">
+          <div class="person-card-head">
+            <div class="avatar" style="background:${avatarColor(name)}">${escapeHtml(initials(name))}</div>
+            <span class="person-name">${escapeHtml(name)}</span>
+            <span class="person-count">${items.length}</span>
+          </div>
+          <ul class="person-tasks">
+            ${items
+              .map(
+                (t) =>
+                  `<li class="${t.is_overdue ? "overdue" : ""}">${escapeHtml(t.project || truncate(t.next_action || t.raw_text, 42))}</li>`
+              )
+              .join("")}
+          </ul>
+        </div>`;
+    })
     .join("");
-  updateGreeting(s);
 }
+
+els.personList.addEventListener("click", (e) => {
+  const card = e.target.closest(".person-card");
+  if (!card) return;
+  els.filterPerson.value = card.dataset.person;
+  loadTasks();
+});
 
 function updateGreeting(s) {
   if (!els.subtitle) return;
@@ -257,26 +278,7 @@ function updateGreeting(s) {
 }
 
 function refresh() {
-  return Promise.all([loadTasks(), loadStats()]);
-}
-
-function bucket(task) {
-  if (task.status === "done") return "done";
-  if (task.is_overdue) return "overdue";
-  if (task.is_due_today) return "due-today";
-  if (task.status === "blocked") return "blocked";
-  return "open";
-}
-
-function bucketLabel(b) {
-  const map = {
-    overdue: `${icon("alert")} Overdue`,
-    "due-today": `${icon("clock")} Due today`,
-    blocked: `${icon("block")} Blocked`,
-    open: "Open",
-    done: `${icon("check")} Done`,
-  };
-  return map[b];
+  return Promise.all([loadTasks(), loadOverview()]);
 }
 
 function statusBadge(task) {
@@ -306,12 +308,19 @@ function metaLine(task) {
   return bits.join(" &nbsp;·&nbsp; ");
 }
 
+function dateLine(task) {
+  const bits = [`Created ${shortDate(task.created_at)}`];
+  if (task.due_date) bits.push(`Due ${shortDate(task.due_date)}`);
+  if (task.status === "done" && task.last_completed_date) bits.push(`Completed ${shortDate(task.last_completed_date)}`);
+  return bits.join(" &nbsp;·&nbsp; ");
+}
+
 function renderTasks(tasks) {
   if (els.skeletonList) {
     els.skeletonList.remove();
     els.skeletonList = null;
   }
-  els.taskList.querySelectorAll(".card, .group-header").forEach((n) => n.remove());
+  els.taskList.querySelectorAll(".card").forEach((n) => n.remove());
 
   if (!tasks.length) {
     els.emptyState.hidden = false;
@@ -319,17 +328,7 @@ function renderTasks(tasks) {
   }
   els.emptyState.hidden = true;
 
-  let lastBucket = null;
   for (const task of tasks) {
-    const b = bucket(task);
-    if (b !== lastBucket) {
-      const count = tasks.filter((t) => bucket(t) === b).length;
-      const header = document.createElement("div");
-      header.className = `group-header ${b}`;
-      header.innerHTML = `<span>${bucketLabel(b)}</span><span class="count">${count}</span>`;
-      els.taskList.appendChild(header);
-      lastBucket = b;
-    }
     els.taskList.appendChild(
       uiState.editingIds.has(task.id) ? renderEditCard(task) : renderCard(task)
     );
@@ -350,10 +349,17 @@ const RECURRENCE_META = {
   monthly: { cls: "cat-monthly", icon: "calendar" },
 };
 
+function statusClass(task) {
+  if (task.status === "done") return "done";
+  if (task.is_overdue) return "overdue";
+  if (task.status === "blocked") return "blocked";
+  return "open";
+}
+
 function renderCard(task) {
   const card = document.createElement("div");
   const sevClass = task.is_overdue ? ` sev-${task.overdue_severity || 1}` : "";
-  card.className = `card ${bucket(task)}${sevClass}`;
+  card.className = `card ${statusClass(task)}${sevClass}`;
   card.dataset.id = task.id;
 
   const catSlug = CATEGORY_SLUGS[task.category] || "cat-general";
@@ -383,6 +389,7 @@ function renderCard(task) {
         </div>
         <div class="badges-row">${statusBadge(task)}${categoryBadge}${recurBadge}${warnBadge}</div>
         <div class="card-meta">${metaLine(task)}</div>
+        <div class="card-dates">${dateLine(task)}</div>
         <div class="card-footer-row">
           <button class="link-btn" data-action="toggle-notes">
             ${icon("note")} ${uiState.notesOpenIds.has(task.id) ? "Hide notes" : "Note / history"}
@@ -437,7 +444,7 @@ function selectOptions(options, selected) {
 
 function renderEditCard(task) {
   const card = document.createElement("div");
-  card.className = `card ${bucket(task)}`;
+  card.className = `card ${statusClass(task)}`;
   card.dataset.id = task.id;
 
   card.innerHTML = `
@@ -589,6 +596,9 @@ els.captureForm.addEventListener("submit", async (e) => {
       ? "Captured (unclassified — check fields)"
       : `Captured as ${task.category}${task.person ? " · " + task.person : ""}`;
     showToast(preview);
+    if (task.status !== state.statusTabKey) {
+      state.statusTabKey = task.status === "blocked" ? "blocked" : "open";
+    }
     await refresh();
   } catch (err) {
     showToast(err.message || "Capture failed — try again", "error");
@@ -600,12 +610,11 @@ els.captureForm.addEventListener("submit", async (e) => {
   }
 });
 
-els.filterCategory.addEventListener("change", refresh);
 let searchDebounce;
 for (const el of [els.filterPerson, els.filterProject, els.filterSearch]) {
   el.addEventListener("input", () => {
     clearTimeout(searchDebounce);
-    searchDebounce = setTimeout(refresh, 250);
+    searchDebounce = setTimeout(loadTasks, 250);
   });
 }
 
@@ -623,7 +632,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 (async function init() {
-  renderStatusChips();
-  await Promise.all([loadHealth(), loadCategories()]);
+  renderTabs({ open: 0, blocked: 0, done: 0 });
+  await loadHealth();
   await refresh();
 })();

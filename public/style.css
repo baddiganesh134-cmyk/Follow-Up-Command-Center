@@ -193,50 +193,44 @@ body {
 .dot.on { background: var(--done); box-shadow: 0 0 0 3px var(--done-bg); }
 .dot.off { background: var(--text-muted); }
 
-/* Stats strip */
-.stats {
+/* Primary tabs: Open / Blocked / Done */
+.primary-tabs {
   display: flex;
-  gap: 12px;
-  padding: 20px 32px 0;
-  flex-wrap: wrap;
-}
-
-.stat-pill {
-  display: flex;
-  align-items: baseline;
   gap: 8px;
-  padding: 12px 18px;
-  border-radius: 16px;
-  background: var(--surface);
+  padding: 6px 32px 18px;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 12px;
   border: 1px solid var(--border);
-  font-size: 0.82rem;
+  background: var(--surface);
   color: var(--text-muted);
-  min-width: 112px;
-}
-
-.stat-pill .stat-count {
-  font-family: var(--serif);
-  font-size: 1.5rem;
+  font-size: 0.9rem;
   font-weight: 600;
-  color: var(--text);
-  line-height: 1;
+  cursor: pointer;
+}
+.tab:hover { border-color: var(--accent); color: var(--text); }
+
+.tab-count {
+  font-family: var(--serif);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 0.78rem;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  padding: 1px 8px;
+  border-radius: 100px;
 }
 
-.stat-pill .stat-label { opacity: 0.8; }
-
-.stat-pill.overdue { background: var(--overdue-bg); border-color: transparent; }
-.stat-pill.due-today { background: var(--due-today-bg); border-color: transparent; }
-.stat-pill.blocked { background: var(--blocked-bg); border-color: transparent; }
-.stat-pill.open { background: var(--open-bg); border-color: transparent; }
-
-.stat-pill.overdue .stat-count { color: var(--overdue); }
-.stat-pill.due-today .stat-count { color: var(--due-today); }
-.stat-pill.blocked .stat-count { color: var(--blocked); }
-.stat-pill.open .stat-count { color: var(--open); }
-.stat-pill.overdue .stat-label { color: var(--overdue); }
-.stat-pill.due-today .stat-label { color: var(--due-today); }
-.stat-pill.blocked .stat-label { color: var(--blocked); }
-.stat-pill.open .stat-label { color: var(--open); }
+.tab.active { box-shadow: var(--shadow); }
+.tab.active[data-key="open"] { background: var(--open-bg); color: var(--open); border-color: var(--open); }
+.tab.active[data-key="blocked"] { background: var(--blocked-bg); color: var(--blocked); border-color: var(--blocked); }
+.tab.active[data-key="done"] { background: var(--done-bg); color: var(--done); border-color: var(--done); }
+.tab.active .tab-count { background: rgba(0, 0, 0, 0.08); color: inherit; }
 
 /* Capture */
 .capture {
@@ -295,54 +289,28 @@ body {
 
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* Dashboard layout */
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: 1fr 300px;
+  gap: 24px;
+  align-items: start;
+  padding: 0 32px 56px;
+}
+
+.main-column { min-width: 0; }
+
+@media (max-width: 880px) {
+  .dashboard-grid { grid-template-columns: 1fr; }
+}
+
 /* Filters */
 .filters {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 4px 32px 20px;
-}
-
-.chip-group {
-  display: flex;
-  gap: 4px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 100px;
-  padding: 3px;
-}
-
-.chip {
-  border: none;
-  background: none;
-  color: var(--text-muted);
-  font-size: 0.79rem;
-  padding: 7px 15px;
-  border-radius: 100px;
-  cursor: pointer;
-  transition: background 120ms ease, color 120ms ease;
-}
-.chip:hover { color: var(--text); }
-.chip.active {
-  background: var(--accent);
-  color: var(--accent-contrast);
-  font-weight: 600;
-}
-
-.filters select,
-.filters input[type="text"] {
-  padding: 9px 14px;
-  border-radius: 12px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  font-size: 0.83rem;
-}
-.filters select:focus,
-.filters input[type="text"]:focus {
-  outline: none;
-  border-color: var(--accent);
+  padding: 0 0 16px;
 }
 
 .input-icon-wrap {
@@ -369,8 +337,6 @@ body {
 
 /* Task list */
 .task-list {
-  padding: 6px 32px 56px;
-  max-width: 940px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -407,28 +373,86 @@ body {
 .card.skeleton { animation: none; }
 @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
 
-.group-header {
+/* Person panel */
+.person-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: var(--shadow);
+  position: sticky;
+  top: 20px;
+}
+
+.panel-title {
+  font-family: var(--serif);
+  font-size: 1.05rem;
+  margin: 0 0 14px;
+}
+
+.person-list { display: flex; flex-direction: column; gap: 10px; }
+.person-empty { color: var(--text-muted); font-size: 0.85rem; margin: 0; }
+
+.person-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  cursor: pointer;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.person-card:hover { border-color: var(--accent); box-shadow: var(--shadow); }
+
+.person-card-head {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  margin: 20px 4px 4px;
+  margin-bottom: 8px;
 }
-.group-header:first-child { margin-top: 6px; }
-.group-header .count {
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 100px;
-  padding: 1px 9px;
+.person-card-head .avatar { width: 26px; height: 26px; font-size: 0.62rem; }
+
+.person-name {
   font-weight: 600;
+  font-size: 0.88rem;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.group-header.overdue { color: var(--overdue); }
-.group-header.due-today { color: var(--due-today); }
-.group-header.blocked { color: var(--blocked); }
+
+.person-count {
+  font-family: var(--serif);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  background: var(--surface-2);
+  padding: 1px 8px;
+  border-radius: 100px;
+}
+
+.person-tasks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.person-tasks li { padding-left: 12px; position: relative; }
+.person-tasks li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.55em;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--border);
+}
+.person-tasks li.overdue { color: var(--overdue); }
+.person-tasks li.overdue::before { background: var(--overdue); }
 
 .card {
   background: var(--surface);
@@ -551,6 +575,13 @@ body {
   gap: 12px;
 }
 .card-meta a { color: var(--accent); }
+
+.card-dates {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  opacity: 0.85;
+  margin-top: 4px;
+}
 
 .card-buttons {
   display: flex;
