@@ -278,7 +278,7 @@ els.personList.addEventListener("click", (e) => {
 function openAddPersonModal() {
   els.addPersonModal.hidden = false;
   els.addPersonName.value = "";
-  els.addPersonTopics.value = "";
+  els.addPersonTopics.value = "1. ";
   els.addPersonName.focus();
 }
 
@@ -296,12 +296,30 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !els.addPersonModal.hidden) closeAddPersonModal();
 });
 
+els.addPersonTopics.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  const el = els.addPersonTopics;
+  const cursor = el.selectionStart;
+  const before = el.value.slice(0, cursor);
+  const after = el.value.slice(el.selectionEnd);
+  const nextNumber = before.split("\n").length + 1;
+  const insertion = `\n${nextNumber}. `;
+  el.value = before + insertion + after;
+  const newCursor = cursor + insertion.length;
+  el.setSelectionRange(newCursor, newCursor);
+});
+
+function stripNumbering(line) {
+  return line.replace(/^\s*\d+\.\s*/, "").trim();
+}
+
 els.addPersonForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const person = els.addPersonName.value.trim();
   const topics = els.addPersonTopics.value
     .split("\n")
-    .map((line) => line.trim())
+    .map(stripNumbering)
     .filter(Boolean);
   if (!person || !topics.length) return;
 
