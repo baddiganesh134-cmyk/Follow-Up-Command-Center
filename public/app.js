@@ -15,6 +15,13 @@ const els = {
   logoutBtn: document.getElementById("logout-btn"),
   personList: document.getElementById("person-list"),
   personSearch: document.getElementById("person-search"),
+  addPersonBtn: document.getElementById("add-person-btn"),
+  addPersonModal: document.getElementById("add-person-modal"),
+  addPersonForm: document.getElementById("add-person-form"),
+  addPersonName: document.getElementById("add-person-name"),
+  addPersonTopics: document.getElementById("add-person-topics"),
+  addPersonClose: document.getElementById("add-person-close"),
+  addPersonCancel: document.getElementById("add-person-cancel"),
 };
 
 let lastActiveTasks = [];
@@ -266,6 +273,63 @@ els.personList.addEventListener("click", (e) => {
   if (!card) return;
   els.personSearch.value = card.dataset.person;
   loadTasks();
+});
+
+function openAddPersonModal() {
+  els.addPersonModal.hidden = false;
+  els.addPersonName.value = "";
+  els.addPersonTopics.value = "";
+  els.addPersonName.focus();
+}
+
+function closeAddPersonModal() {
+  els.addPersonModal.hidden = true;
+}
+
+els.addPersonBtn.addEventListener("click", openAddPersonModal);
+els.addPersonClose.addEventListener("click", closeAddPersonModal);
+els.addPersonCancel.addEventListener("click", closeAddPersonModal);
+els.addPersonModal.addEventListener("click", (e) => {
+  if (e.target === els.addPersonModal) closeAddPersonModal();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !els.addPersonModal.hidden) closeAddPersonModal();
+});
+
+els.addPersonForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const person = els.addPersonName.value.trim();
+  const topics = els.addPersonTopics.value
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (!person || !topics.length) return;
+
+  const submitBtn = els.addPersonForm.querySelector('button[type="submit"]');
+  submitBtn.disabled = true;
+  try {
+    for (const topic of topics) {
+      const task = await fetchJson(API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: topic }),
+      });
+      if (task.person !== person) {
+        await fetchJson(`${API}/${task.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ person }),
+        });
+      }
+    }
+    showToast(`Added ${topics.length} topic${topics.length === 1 ? "" : "s"} for ${person}`);
+    closeAddPersonModal();
+    await refresh();
+  } catch (err) {
+    showToast(err.message || "Couldn't add those — try again", "error");
+  } finally {
+    submitBtn.disabled = false;
+  }
 });
 
 function updateGreeting(s) {
