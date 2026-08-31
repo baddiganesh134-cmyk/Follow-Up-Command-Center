@@ -1,5 +1,5 @@
 import { Router } from "express";
-import db from "../db.js";
+import { run, get, all, insert } from "../db.js";
 import { extractTask } from "../claude.js";
 import { lazyResetRecurringTasks } from "../recurrence.js";
 import { todayISO, isOverdue, isDueToday, humanizeDueDate, overdueSeverity, addDays } from "../dates.js";
@@ -25,8 +25,8 @@ function sortRank(task) {
   return 3;
 }
 
-function getTaskOr404(id, res) {
-  const task = db.prepare("SELECT * FROM tasks WHERE id = ?").get(id);
+async function getTaskOr404(id, res) {
+  const task = await get("SELECT * FROM tasks WHERE id = ?", [id]);
   if (!task) {
     res.status(404).json({ error: "not found" });
     return null;
@@ -40,33 +40,31 @@ router.post("/", async (req, res) => {
 
   const parsed = await extractTask(text);
 
-  const info = db
-    .prepare(
-      `INSERT INTO tasks (raw_text, person, project, category, status, due_date, next_action,
-                           reference, blocked_on, recurrence, ai_parsed)
-       VALUES (@raw_text, @person, @project, @category, @status, @due_date, @next_action,
-               @reference, @blocked_on, @recurrence, @ai_parsed)`
-    )
-    .run({
-      raw_text: text,
-      person: parsed.person,
-      project: parsed.project,
-      category: parsed.category,
-      status: parsed.status,
-      due_date: parsed.due_date,
-      next_action: parsed.next_action,
-      reference: parsed.reference,
-      blocked_on: parsed.blocked_on,
-      recurrence: parsed.recurrence,
-      ai_parsed: parsed.ai_parsed ? 1 : 0,
-    });
+  const id = await insert(
+    `INSERT INTO tasks (raw_text, person, project, category, status, due_date, next_action,
+                         reference, blocked_on, recurrence, ai_parsed)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      text,
+      parsed.person,
+      parsed.project,
+      parsed.category,
+      parsed.status,
+      parsed.due_date,
+      parsed.next_action,
+      parsed.reference,
+      parsed.blocked_on,
+      parsed.recurrence,
+      parsed.ai_parsed ? 1 : 0,
+    ]
+  );
 
-  const task = db.prepare("SELECT * FROM tasks WHERE id = ?").get(info.lastInsertRowid);
+  const task = await get("SELECT * FROM tasks WHERE id = ?", [id]);
   res.status(201).json(decorate(task));
 });
 
-router.get("/", (req, res) => {
-  lazyResetRecurringTasks(db);
+router.get("/", async (req, res) => {
+  await lazyResetRecurringTasks();
 
   const { status, category, person, project, q, include_done, unparsed } = req.query;
   let sql = "SELECT * FROM tasks WHERE 1=1";
@@ -98,7 +96,7 @@ router.get("/", (req, res) => {
     params.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`);
   }
 
-  const rows = db.prepare(sql).all(...params).map(decorate);
+  const rows = (await all(sql, params)).map(decorate);
   rows.sort((a, b) => {
     const rankDiff = sortRank(a) - sortRank(b);
     if (rankDiff !== 0) return rankDiff;
@@ -108,12 +106,13 @@ router.get("/", (req, res) => {
   res.json({ tasks: rows, today: todayISO() });
 });
 
-router.get("/:id", (req, res) => {
-  const task = getTaskOr404(req.params.id, res);
+router.get("/:id", async (req, res) => {
+  const task = await getTaskOr404(req.params.id, res);
   if (!task) return;
-  const notes = db
-    .prepare("SELECT * FROM activity_log WHERE task_id = ? ORDER BY created_at DESC")
-    .all(req.params.id);
+  const notes = await all(
+    "SELECT * FROM activity_log WHERE task_id = ? ORDER BY created_at DESC",
+    [req.params.id]
+  );
   res.json({ ...decorate(task), notes });
 });
 
@@ -129,8 +128,8 @@ const EDITABLE_FIELDS = [
   "recurrence",
 ];
 
-router.patch("/:id", (req, res) => {
-  const task = getTaskOr404(req.params.id, res);
+router.patch("/:id", async (req, res) => {
+  const task = await getTaskOr404(req.params.id, res);
   if (!task) return;
 
   const updates = {};
@@ -141,44 +140,46 @@ router.patch("/:id", (req, res) => {
     return res.status(400).json({ error: "no editable fields provided" });
   }
 
-  const setClause = Object.keys(updates)
-    .map((f) => `${f} = @${f}`)
-    .join(", ");
-  db.prepare(
-    `UPDATE tasks SET ${setClause}, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = @id`
-  ).run({ ...updates, id: req.params.id });
+  const fields = Object.keys(updates);
+  const setClause = fields.map((f) => `${f} = ?`).join(", ");
+  await run(
+    `UPDATE tasks SET ${setClause}, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?`,
+    [...fields.map((f) => updates[f]), req.params.id]
+  );
 
-  const updated = db.prepare("SELECT * FROM tasks WHERE id = ?").get(req.params.id);
+  const updated = await get("SELECT * FROM tasks WHERE id = ?", [req.params.id]);
   res.json(decorate(updated));
 });
 
-router.post("/:id/done", (req, res) => {
-  const task = getTaskOr404(req.params.id, res);
+router.post("/:id/done", async (req, res) => {
+  const task = await getTaskOr404(req.params.id, res);
   if (!task) return;
 
-  db.prepare(
+  await run(
     `UPDATE tasks SET status = 'done', last_completed_date = ?,
-     updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?`
-  ).run(todayISO(), req.params.id);
+     updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?`,
+    [todayISO(), req.params.id]
+  );
 
-  const updated = db.prepare("SELECT * FROM tasks WHERE id = ?").get(req.params.id);
+  const updated = await get("SELECT * FROM tasks WHERE id = ?", [req.params.id]);
   res.json(decorate(updated));
 });
 
-router.post("/:id/reopen", (req, res) => {
-  const task = getTaskOr404(req.params.id, res);
+router.post("/:id/reopen", async (req, res) => {
+  const task = await getTaskOr404(req.params.id, res);
   if (!task) return;
 
-  db.prepare(
-    `UPDATE tasks SET status = 'open', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?`
-  ).run(req.params.id);
+  await run(
+    `UPDATE tasks SET status = 'open', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?`,
+    [req.params.id]
+  );
 
-  const updated = db.prepare("SELECT * FROM tasks WHERE id = ?").get(req.params.id);
+  const updated = await get("SELECT * FROM tasks WHERE id = ?", [req.params.id]);
   res.json(decorate(updated));
 });
 
-router.post("/:id/still-waiting", (req, res) => {
-  const task = getTaskOr404(req.params.id, res);
+router.post("/:id/still-waiting", async (req, res) => {
+  const task = await getTaskOr404(req.params.id, res);
   if (!task) return;
 
   const today = todayISO();
@@ -186,50 +187,55 @@ router.post("/:id/still-waiting", (req, res) => {
   const days = Number.isInteger(req.body && req.body.days) ? req.body.days : 1;
   const newDue = addDays(base, days);
 
-  db.prepare(
+  await run(
     `UPDATE tasks SET due_date = ?, status = 'blocked',
-     updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?`
-  ).run(newDue, req.params.id);
-  db.prepare("INSERT INTO activity_log (task_id, note) VALUES (?, ?)").run(
-    req.params.id,
-    `Still waiting — pushed to ${newDue}`
+     updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?`,
+    [newDue, req.params.id]
   );
+  await run("INSERT INTO activity_log (task_id, note) VALUES (?, ?)", [
+    req.params.id,
+    `Still waiting — pushed to ${newDue}`,
+  ]);
 
-  const updated = db.prepare("SELECT * FROM tasks WHERE id = ?").get(req.params.id);
-  const notes = db
-    .prepare("SELECT * FROM activity_log WHERE task_id = ? ORDER BY created_at DESC")
-    .all(req.params.id);
+  const updated = await get("SELECT * FROM tasks WHERE id = ?", [req.params.id]);
+  const notes = await all(
+    "SELECT * FROM activity_log WHERE task_id = ? ORDER BY created_at DESC",
+    [req.params.id]
+  );
   res.json({ ...decorate(updated), notes });
 });
 
-router.post("/:id/notes", (req, res) => {
+router.post("/:id/notes", async (req, res) => {
   const note = (req.body && req.body.note || "").trim();
   if (!note) return res.status(400).json({ error: "note is required" });
 
-  const task = getTaskOr404(req.params.id, res);
+  const task = await getTaskOr404(req.params.id, res);
   if (!task) return;
 
-  db.prepare("INSERT INTO activity_log (task_id, note) VALUES (?, ?)").run(req.params.id, note);
-  db.prepare(
-    "UPDATE tasks SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?"
-  ).run(req.params.id);
+  await run("INSERT INTO activity_log (task_id, note) VALUES (?, ?)", [req.params.id, note]);
+  await run(
+    "UPDATE tasks SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?",
+    [req.params.id]
+  );
 
-  const notes = db
-    .prepare("SELECT * FROM activity_log WHERE task_id = ? ORDER BY created_at DESC")
-    .all(req.params.id);
-  const updated = db.prepare("SELECT * FROM tasks WHERE id = ?").get(req.params.id);
+  const notes = await all(
+    "SELECT * FROM activity_log WHERE task_id = ? ORDER BY created_at DESC",
+    [req.params.id]
+  );
+  const updated = await get("SELECT * FROM tasks WHERE id = ?", [req.params.id]);
   res.status(201).json({ notes, task: decorate(updated) });
 });
 
-router.get("/:id/notes", (req, res) => {
-  const notes = db
-    .prepare("SELECT * FROM activity_log WHERE task_id = ? ORDER BY created_at DESC")
-    .all(req.params.id);
+router.get("/:id/notes", async (req, res) => {
+  const notes = await all(
+    "SELECT * FROM activity_log WHERE task_id = ? ORDER BY created_at DESC",
+    [req.params.id]
+  );
   res.json({ notes });
 });
 
-router.delete("/:id", (req, res) => {
-  db.prepare("DELETE FROM tasks WHERE id = ?").run(req.params.id);
+router.delete("/:id", async (req, res) => {
+  await run("DELETE FROM tasks WHERE id = ?", [req.params.id]);
   res.json({ ok: true });
 });
 
