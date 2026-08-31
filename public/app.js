@@ -719,6 +719,12 @@ document.addEventListener("keydown", (e) => {
 
 (async function init() {
   renderTabs({ open: 0, blocked: 0, done: 0 });
+  if (els.skeletonList) {
+    els.skeletonList.remove();
+    els.skeletonList = null;
+  }
   await loadHealth();
-  await refresh();
+  // Task list stays empty until the user picks a tab or a person — only
+  // counts and the People panel load up front.
+  await loadOverview();
 })();
