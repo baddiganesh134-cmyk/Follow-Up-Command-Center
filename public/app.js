@@ -7,17 +7,17 @@ const els = {
   healthDot: document.getElementById("health-dot"),
   healthText: document.getElementById("health-text"),
   statusChips: document.getElementById("status-chips"),
-  filterPerson: document.getElementById("filter-person"),
-  filterProject: document.getElementById("filter-project"),
   filterSearch: document.getElementById("filter-search"),
   taskList: document.getElementById("task-list"),
   skeletonList: document.getElementById("skeleton-list"),
-  emptyState: document.getElementById("empty-state"),
   toastContainer: document.getElementById("toast-container"),
   subtitle: document.getElementById("subtitle"),
   logoutBtn: document.getElementById("logout-btn"),
   personList: document.getElementById("person-list"),
+  personSearch: document.getElementById("person-search"),
 };
+
+let lastActiveTasks = [];
 
 const uiState = {
   editingIds: new Set(),
@@ -191,8 +191,7 @@ function currentFilters() {
   const tab = activeTab();
   const params = new URLSearchParams();
   params.set("status", tab.status);
-  if (els.filterPerson.value.trim()) params.set("person", els.filterPerson.value.trim());
-  if (els.filterProject.value.trim()) params.set("project", els.filterProject.value.trim());
+  if (els.personSearch.value.trim()) params.set("person", els.personSearch.value.trim());
   if (els.filterSearch.value.trim()) params.set("q", els.filterSearch.value.trim());
   return params;
 }
@@ -216,22 +215,25 @@ async function loadOverview() {
     }
     renderTabs(counts);
     updateGreeting({ overdue, dueToday, blocked: counts.blocked });
-    renderPersonPanel(tasks.filter((t) => t.status !== "done"));
+    lastActiveTasks = tasks.filter((t) => t.status !== "done");
+    renderPersonPanel(lastActiveTasks, els.personSearch.value.trim());
   } catch {
     /* leave last-known overview on screen */
   }
 }
 
-function renderPersonPanel(tasks) {
+function renderPersonPanel(tasks, filterTerm = "") {
+  const term = filterTerm.trim().toLowerCase();
   const groups = new Map();
   for (const t of tasks) {
     if (!t.person) continue;
+    if (term && !t.person.toLowerCase().includes(term)) continue;
     if (!groups.has(t.person)) groups.set(t.person, []);
     groups.get(t.person).push(t);
   }
 
   if (!groups.size) {
-    els.personList.innerHTML = `<p class="person-empty">No one assigned yet.</p>`;
+    els.personList.innerHTML = `<p class="person-empty">${term ? "No matching people." : "No one assigned yet."}</p>`;
     return;
   }
 
@@ -262,7 +264,7 @@ function renderPersonPanel(tasks) {
 els.personList.addEventListener("click", (e) => {
   const card = e.target.closest(".person-card");
   if (!card) return;
-  els.filterPerson.value = card.dataset.person;
+  els.personSearch.value = card.dataset.person;
   loadTasks();
 });
 
@@ -322,11 +324,7 @@ function renderTasks(tasks) {
   }
   els.taskList.querySelectorAll(".card").forEach((n) => n.remove());
 
-  if (!tasks.length) {
-    els.emptyState.hidden = false;
-    return;
-  }
-  els.emptyState.hidden = true;
+  if (!tasks.length) return;
 
   for (const task of tasks) {
     els.taskList.appendChild(
@@ -611,12 +609,17 @@ els.captureForm.addEventListener("submit", async (e) => {
 });
 
 let searchDebounce;
-for (const el of [els.filterPerson, els.filterProject, els.filterSearch]) {
-  el.addEventListener("input", () => {
-    clearTimeout(searchDebounce);
-    searchDebounce = setTimeout(loadTasks, 250);
-  });
-}
+els.filterSearch.addEventListener("input", () => {
+  clearTimeout(searchDebounce);
+  searchDebounce = setTimeout(loadTasks, 250);
+});
+
+let personSearchDebounce;
+els.personSearch.addEventListener("input", () => {
+  renderPersonPanel(lastActiveTasks, els.personSearch.value.trim());
+  clearTimeout(personSearchDebounce);
+  personSearchDebounce = setTimeout(loadTasks, 250);
+});
 
 document.addEventListener("keydown", (e) => {
   const tag = document.activeElement && document.activeElement.tagName;

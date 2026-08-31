@@ -342,24 +342,6 @@ body {
   gap: 8px;
 }
 
-.empty-state {
-  color: var(--text-muted);
-  padding: 60px 0;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-}
-.empty-state .icon-xl { color: var(--border); }
-.empty-title {
-  font-family: var(--serif);
-  font-size: 1.15rem;
-  color: var(--text);
-  margin: 0;
-}
-.empty-sub { margin: 0; font-size: 0.85rem; }
-
 .skeleton-block,
 .skeleton-line {
   background: linear-gradient(90deg, var(--surface-2) 25%, var(--border) 37%, var(--surface-2) 63%);
@@ -387,8 +369,11 @@ body {
 .panel-title {
   font-family: var(--serif);
   font-size: 1.05rem;
-  margin: 0 0 14px;
+  margin: 0 0 12px;
 }
+
+.person-search { margin-bottom: 14px; width: 100%; }
+.person-search input { width: 100%; }
 
 .person-list { display: flex; flex-direction: column; gap: 10px; }
 .person-empty { color: var(--text-muted); font-size: 0.85rem; margin: 0; }
