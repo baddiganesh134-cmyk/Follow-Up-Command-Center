@@ -140,6 +140,12 @@ router.patch("/:id", async (req, res) => {
     return res.status(400).json({ error: "no editable fields provided" });
   }
 
+  // Editing status to "done" directly (vs. the dedicated /done route) was
+  // silently skipping last_completed_date, so the Completed date never showed.
+  if (updates.status === "done" && task.status !== "done") {
+    updates.last_completed_date = todayISO();
+  }
+
   const fields = Object.keys(updates);
   const setClause = fields.map((f) => `${f} = ?`).join(", ");
   await run(

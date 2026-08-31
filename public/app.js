@@ -209,24 +209,34 @@ async function loadTasks() {
   renderTasks(tasks);
 }
 
+let lastAllTasks = [];
+
 async function loadOverview() {
   try {
     const { tasks } = await fetchJson(`${API}?include_done=true`);
-    const counts = { open: 0, blocked: 0, done: 0 };
-    let overdue = 0;
-    let dueToday = 0;
-    for (const t of tasks) {
-      counts[t.status] = (counts[t.status] || 0) + 1;
-      if (t.is_overdue) overdue++;
-      else if (t.is_due_today) dueToday++;
-    }
-    renderTabs(counts);
-    updateGreeting({ overdue, dueToday, blocked: counts.blocked });
+    lastAllTasks = tasks;
     lastActiveTasks = tasks.filter((t) => t.status !== "done");
-    renderPersonPanel(lastActiveTasks, els.personSearch.value.trim());
+    applyPersonFilterToOverview();
   } catch {
     /* leave last-known overview on screen */
   }
+}
+
+function applyPersonFilterToOverview() {
+  const term = els.personSearch.value.trim().toLowerCase();
+  const scoped = term ? lastAllTasks.filter((t) => t.person && t.person.toLowerCase().includes(term)) : lastAllTasks;
+
+  const counts = { open: 0, blocked: 0, done: 0 };
+  let overdue = 0;
+  let dueToday = 0;
+  for (const t of scoped) {
+    counts[t.status] = (counts[t.status] || 0) + 1;
+    if (t.is_overdue) overdue++;
+    else if (t.is_due_today) dueToday++;
+  }
+  renderTabs(counts);
+  updateGreeting({ overdue, dueToday, blocked: counts.blocked });
+  renderPersonPanel(lastActiveTasks, term);
 }
 
 function renderPersonPanel(tasks, filterTerm = "") {
@@ -272,6 +282,7 @@ els.personList.addEventListener("click", (e) => {
   const card = e.target.closest(".person-card");
   if (!card) return;
   els.personSearch.value = card.dataset.person;
+  applyPersonFilterToOverview();
   loadTasks();
 });
 
@@ -699,7 +710,7 @@ els.filterSearch.addEventListener("input", () => {
 
 let personSearchDebounce;
 els.personSearch.addEventListener("input", () => {
-  renderPersonPanel(lastActiveTasks, els.personSearch.value.trim());
+  applyPersonFilterToOverview();
   clearTimeout(personSearchDebounce);
   personSearchDebounce = setTimeout(loadTasks, 250);
 });
