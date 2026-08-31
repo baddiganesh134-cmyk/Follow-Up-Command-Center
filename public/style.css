@@ -97,6 +97,11 @@
 
 * { box-sizing: border-box; }
 
+/* Component rules below (button, .modal-backdrop, etc.) set their own
+   `display`, which otherwise silently overrides the browser's default
+   [hidden] behavior. Restore it globally so `el.hidden = true` always works. */
+[hidden] { display: none !important; }
+
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
