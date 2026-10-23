@@ -22,6 +22,10 @@ const els = {
   addPersonTopics: document.getElementById("add-person-topics"),
   addPersonClose: document.getElementById("add-person-close"),
   addPersonCancel: document.getElementById("add-person-cancel"),
+  settingsBtn: document.getElementById("settings-btn"),
+  settingsMenu: document.getElementById("settings-menu"),
+  listTitle: document.getElementById("list-title"),
+  listSubtitle: document.getElementById("list-subtitle"),
 };
 
 let lastActiveTasks = [];
@@ -33,9 +37,9 @@ const uiState = {
 };
 
 const STATUS_TABS = [
-  { key: "open", status: "open", label: "Open" },
-  { key: "blocked", status: "blocked", label: "Blocked" },
-  { key: "done", status: "done", label: "Done" },
+  { key: "open", status: "open", label: "Open", title: "Today's follow-ups", subtitle: "Here are the items that need your attention." },
+  { key: "blocked", status: "blocked", label: "Blocked", title: "Blocked items", subtitle: "Waiting on someone else before they can move." },
+  { key: "done", status: "done", label: "Done", title: "Completed", subtitle: "Follow-ups you've already closed out." },
 ];
 
 const CATEGORY_OPTIONS = [
@@ -117,18 +121,16 @@ function shortDate(value) {
 }
 
 const AVATAR_PALETTE = [
-  "#3d7ab5", // bright steel blue
-  "#4f9d5c", // bright sage
-  "#c23f8f", // bright mauve/magenta
-  "#c07830", // bright warm brown
-  "#2f8f82", // bright pine/teal
-  "#7860c9", // bright violet
-  "#d1971f", // bright ochre/gold
-  "#a24f8f", // bright plum
+  "linear-gradient(135deg, #a64bf4, #7b2fd9)", // violet
+  "linear-gradient(135deg, #b64ad6, #8a2fc0)", // orchid
+  "linear-gradient(135deg, #d4932a, #b06a12)", // amber
+  "linear-gradient(135deg, #d6409f, #a8247c)", // magenta
+  "linear-gradient(135deg, #8b5cf6, #6233d6)", // purple
+  "linear-gradient(135deg, #c2410c, #9a3412)", // burnt orange
 ];
 
 function avatarColor(name) {
-  if (!name) return "#9c958a";
+  if (!name) return "linear-gradient(135deg, #9aa1ad, #6b7280)";
   let hash = 0;
   for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
   return AVATAR_PALETTE[hash % AVATAR_PALETTE.length];
@@ -168,6 +170,23 @@ async function loadHealth() {
   }
 }
 
+function closeMenus(except) {
+  document.querySelectorAll(".menu").forEach((m) => {
+    if (m !== except) m.hidden = true;
+  });
+  els.settingsBtn.setAttribute("aria-expanded", String(!els.settingsMenu.hidden));
+}
+
+els.settingsBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  els.settingsMenu.hidden = !els.settingsMenu.hidden;
+  closeMenus(els.settingsMenu);
+});
+
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".menu")) closeMenus();
+});
+
 els.logoutBtn.addEventListener("click", async () => {
   await fetch("/api/logout", { method: "POST" });
   window.location.href = "/login.html";
@@ -187,11 +206,18 @@ els.statusChips.addEventListener("click", (e) => {
   if (!btn) return;
   state.statusTabKey = btn.dataset.key;
   els.statusChips.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b === btn));
+  updateListHeading();
   loadTasks();
 });
 
 function activeTab() {
   return STATUS_TABS.find((t) => t.key === state.statusTabKey) || STATUS_TABS[0];
+}
+
+function updateListHeading() {
+  const tab = activeTab();
+  els.listTitle.textContent = tab.title;
+  els.listSubtitle.textContent = tab.subtitle;
 }
 
 function currentFilters() {
@@ -255,24 +281,22 @@ function renderPersonPanel(tasks, filterTerm = "") {
   }
 
   const names = [...groups.keys()].sort((a, b) => groups.get(b).length - groups.get(a).length);
+  const selected = els.personSearch.value.trim();
   els.personList.innerHTML = names
     .map((name) => {
       const items = groups.get(name);
+      // Lead with the most pressing item: overdue first, then due today.
+      const lead = items.find((t) => t.is_overdue) || items.find((t) => t.is_due_today) || items[0];
+      const label = lead.project || truncate(lead.next_action || lead.raw_text, 42);
+      const more = items.length > 1 ? ` +${items.length - 1}` : "";
       return `
-        <div class="person-card" data-person="${escapeHtml(name)}">
-          <div class="person-card-head">
-            <div class="avatar" style="background:${avatarColor(name)}">${escapeHtml(initials(name))}</div>
-            <span class="person-name">${escapeHtml(name)}</span>
-            <span class="person-count">${items.length}</span>
+        <div class="person-card${name === selected ? " selected" : ""}" data-person="${escapeHtml(name)}">
+          <div class="avatar" style="background:${avatarColor(name)}">${escapeHtml(initials(name))}</div>
+          <div class="person-text">
+            <p class="person-name">${escapeHtml(name)}</p>
+            <p class="person-sub${items.some((t) => t.is_overdue) ? " overdue" : ""}"><span>${escapeHtml(label)}${more}</span></p>
           </div>
-          <ul class="person-tasks">
-            ${items
-              .map(
-                (t) =>
-                  `<li class="${t.is_overdue ? "overdue" : ""}">${escapeHtml(t.project || truncate(t.next_action || t.raw_text, 42))}</li>`
-              )
-              .join("")}
-          </ul>
+          <span class="person-count">${items.length}</span>
         </div>`;
     })
     .join("");
@@ -368,46 +392,59 @@ function updateGreeting(s) {
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const urgent = s.overdue + s.dueToday + s.blocked;
   const message = urgent > 0
-    ? `${urgent} thing${urgent === 1 ? "" : "s"} need${urgent === 1 ? "s" : ""} your attention today`
+    ? `<strong>${urgent} thing${urgent === 1 ? "" : "s"}</strong> need${urgent === 1 ? "s" : ""} your attention today`
     : "you're all caught up";
-  els.subtitle.textContent = `${greeting} — ${message}`;
+  els.subtitle.innerHTML = `${greeting} — ${message}`;
 }
 
 function refresh() {
   return Promise.all([loadTasks(), loadOverview()]);
 }
 
-function statusBadge(task) {
-  if (task.status === "done") return `<span class="badge done">${icon("check")} Done</span>`;
-  if (task.is_overdue) {
-    const sev = task.overdue_severity || 1;
-    return `<span class="badge overdue sev-${sev}">${icon("alert")} Overdue${task.due_date_label ? " · " + escapeHtml(task.due_date_label) : ""}</span>`;
-  }
-  if (task.is_due_today) return `<span class="badge due-today">${icon("clock")} Due today</span>`;
+function statusPill(task) {
+  if (task.status === "done") return `<span class="pill done">Done</span>`;
+  if (task.is_overdue) return `<span class="pill urgent">Urgent</span>`;
   if (task.status === "blocked")
-    return `<span class="badge blocked">${icon("block")} Blocked${task.blocked_on ? " on " + escapeHtml(task.blocked_on) : ""}</span>`;
-  if (task.due_date_label) return `<span class="badge open">${icon("calendar")} ${escapeHtml(task.due_date_label)}</span>`;
-  return `<span class="badge open">Open</span>`;
+    return `<span class="pill blocked">Blocked${task.blocked_on ? " on " + escapeHtml(task.blocked_on) : ""}</span>`;
+  if (task.notes_count > 0) return `<span class="pill progress">In Progress</span>`;
+  return `<span class="pill normal">Normal</span>`;
 }
 
-function metaLine(task) {
+const RECURRENCE_ICONS = { daily: "sun", weekly: "calendar", monthly: "calendar" };
+
+function extraPills(task) {
+  let html = "";
+  if (RECURRENCE_ICONS[task.recurrence]) {
+    html += `<span class="pill muted no-dot">${icon(RECURRENCE_ICONS[task.recurrence])} ${task.recurrence}</span>`;
+  }
+  if (!task.ai_parsed) html += `<span class="pill progress no-dot">${icon("warn")} Check fields</span>`;
+  return html;
+}
+
+function dueCell(task) {
+  if (task.status === "done") {
+    const when = shortDate(task.last_completed_date || task.updated_at);
+    return `<span class="due done">${icon("check")} ${when ? escapeHtml(when) : "Done"}</span>`;
+  }
+  const exact = task.due_date ? ` title="Due ${escapeHtml(shortDate(task.due_date) || task.due_date)}"` : "";
+  if (task.is_overdue) return `<span class="due urgent"${exact}>${icon("calendar")} ${escapeHtml(task.due_date_label)}</span>`;
+  if (task.is_due_today) return `<span class="due today"${exact}>${icon("calendar")} Today</span>`;
+  if (task.due_date) return `<span class="due"${exact}>${icon("calendar")} Upcoming</span>`;
+  return `<span class="due">${icon("calendar")} Anytime</span>`;
+}
+
+function description(task) {
+  const title = (task.next_action || task.raw_text || "").trim();
+  const raw = (task.raw_text || "").trim();
   const bits = [];
-  if (task.person) bits.push(`${icon("user")} ${escapeHtml(task.person)}`);
-  if (task.project) bits.push(`${icon("folder")} ${escapeHtml(task.project)}`);
+  bits.push(raw && raw.toLowerCase() !== title.toLowerCase() ? escapeHtml(raw) : escapeHtml(task.category));
   if (task.reference) {
     bits.push(
       isUrl(task.reference)
-        ? `${icon("link")} <a href="${escapeHtml(task.reference)}" target="_blank" rel="noopener">reference</a>`
-        : `${icon("link")} ${escapeHtml(task.reference)}`
+        ? `<a href="${escapeHtml(task.reference)}" target="_blank" rel="noopener">reference</a>`
+        : escapeHtml(task.reference)
     );
   }
-  return bits.join(" &nbsp;·&nbsp; ");
-}
-
-function dateLine(task) {
-  const bits = [`Created ${shortDate(task.created_at)}`];
-  if (task.due_date) bits.push(`Due ${shortDate(task.due_date)}`);
-  if (task.status === "done" && task.last_completed_date) bits.push(`Completed ${shortDate(task.last_completed_date)}`);
   return bits.join(" &nbsp;·&nbsp; ");
 }
 
@@ -416,14 +453,15 @@ function renderTasks(tasks) {
     els.skeletonList.remove();
     els.skeletonList = null;
   }
-  els.taskList.querySelectorAll(".card").forEach((n) => n.remove());
+  els.taskList.innerHTML = "";
 
-  if (!tasks.length) return;
+  if (!tasks.length) {
+    els.taskList.innerHTML = `<p class="list-empty">Nothing here right now.</p>`;
+    return;
+  }
 
   for (const task of tasks) {
-    els.taskList.appendChild(
-      uiState.editingIds.has(task.id) ? renderEditCard(task) : renderCard(task)
-    );
+    els.taskList.appendChild(renderCard(task));
   }
 }
 
@@ -435,63 +473,62 @@ function renderAvatar(task) {
   return `<div class="avatar category-avatar ${slug}">${icon(CATEGORY_ICONS[task.category] || "document")}</div>`;
 }
 
-const RECURRENCE_META = {
-  daily: { cls: "cat-daily", icon: "sun" },
-  weekly: { cls: "cat-weekly", icon: "calendar" },
-  monthly: { cls: "cat-monthly", icon: "calendar" },
-};
-
 function statusClass(task) {
   if (task.status === "done") return "done";
-  if (task.is_overdue) return "overdue";
+  if (task.is_overdue) return "urgent";
   if (task.status === "blocked") return "blocked";
   return "open";
 }
 
+function rowMenu(task) {
+  const primary = task.status === "done"
+    ? `<button class="menu-item" data-action="reopen">${icon("undo")} Reopen</button>`
+    : `<button class="menu-item" data-action="done">${icon("check")} Mark done</button>
+       <button class="menu-item" data-action="still-waiting">${icon("clock")} Still waiting</button>`;
+  return `
+    <div class="row-menu">
+      <button class="kebab" data-action="toggle-menu" title="More actions" aria-haspopup="true">${icon("more")}</button>
+      <div class="menu" hidden>
+        ${primary}
+        <button class="menu-item" data-action="edit">${icon("edit")} Edit</button>
+        <button class="menu-item" data-action="toggle-notes">${icon("note")} ${uiState.notesOpenIds.has(task.id) ? "Hide notes" : "Notes / history"}</button>
+        <div class="menu-sep"></div>
+        <button class="menu-item danger" data-action="delete">${icon("trash")} Delete</button>
+      </div>
+    </div>`;
+}
+
 function renderCard(task) {
   const card = document.createElement("div");
-  const sevClass = task.is_overdue ? ` sev-${task.overdue_severity || 1}` : "";
-  card.className = `card ${statusClass(task)}${sevClass}`;
+  card.className = `card ${statusClass(task)}`;
   card.dataset.id = task.id;
 
-  const catSlug = CATEGORY_SLUGS[task.category] || "cat-general";
-  const recurMeta = RECURRENCE_META[task.recurrence];
-  const recurBadge = recurMeta
-    ? `<span class="badge ${recurMeta.cls}">${icon(recurMeta.icon)} ${task.recurrence}</span>`
-    : "";
-  const categoryBadge = `<span class="badge ${catSlug}">${icon(CATEGORY_ICONS[task.category] || "document")} ${escapeHtml(task.category)}</span>`;
-  const warnBadge = !task.ai_parsed ? `<span class="badge warn">${icon("warn")} check fields</span>` : "";
+  const name = task.person || task.category;
+  const sub = task.project || truncate(task.raw_text, 40);
+  const editing = uiState.editingIds.has(task.id);
+  const notesOpen = uiState.notesOpenIds.has(task.id);
 
   card.innerHTML = `
-    <div class="card-row">
+    <div class="card-who">
       ${renderAvatar(task)}
-      <div class="card-main">
-        <div class="card-top">
-          <p class="card-action">${escapeHtml(task.next_action || task.raw_text)}</p>
-          <div class="card-buttons">
-            ${task.status === "done"
-              ? `<button data-action="reopen">${icon("undo")} Reopen</button>`
-              : `<button data-action="done" class="primary">${icon("check")} Done</button>`}
-            ${task.status !== "done"
-              ? `<button data-action="still-waiting" title="Push follow-up forward">${icon("clock")} Still waiting</button>`
-              : ""}
-            <button data-action="edit" class="icon-btn" title="Edit">${icon("edit")}</button>
-            <button data-action="delete" class="icon-btn danger" title="Delete">${icon("trash")}</button>
-          </div>
-        </div>
-        <div class="badges-row">${statusBadge(task)}${categoryBadge}${recurBadge}${warnBadge}</div>
-        <div class="card-meta">${metaLine(task)}</div>
-        <div class="card-dates">${dateLine(task)}</div>
-        <div class="card-footer-row">
-          <button class="link-btn" data-action="toggle-notes">
-            ${icon("note")} ${uiState.notesOpenIds.has(task.id) ? "Hide notes" : "Note / history"}
-          </button>
-        </div>
-        ${uiState.notesOpenIds.has(task.id) ? renderNotesSection(task.id) : ""}
+      <div class="who-text">
+        <p class="who-name">${escapeHtml(name)}</p>
+        <p class="who-sub">${escapeHtml(sub)}</p>
       </div>
     </div>
+    <div class="card-main">
+      <p class="card-title">${escapeHtml(task.next_action || task.raw_text)}</p>
+      <p class="card-desc">${description(task)}</p>
+      <div class="pills">${statusPill(task)}${extraPills(task)}</div>
+    </div>
+    <div class="card-side">
+      ${dueCell(task)}
+      <button class="count-chip" data-action="toggle-notes" title="${task.notes_count || 0} note${task.notes_count === 1 ? "" : "s"}">${task.notes_count || 0}</button>
+      ${rowMenu(task)}
+    </div>
+    ${editing || notesOpen ? `<div class="card-extra">${editing ? editForm(task) : ""}${notesOpen ? renderNotesSection(task.id) : ""}</div>` : ""}
   `;
-  if (uiState.notesOpenIds.has(task.id)) loadNotesInto(task.id, card);
+  if (notesOpen) loadNotesInto(task.id, card);
   return card;
 }
 
@@ -534,41 +571,29 @@ function selectOptions(options, selected) {
     .join("");
 }
 
-function renderEditCard(task) {
-  const card = document.createElement("div");
-  card.className = `card ${statusClass(task)}`;
-  card.dataset.id = task.id;
-
-  card.innerHTML = `
-    <div class="card-row">
-      ${renderAvatar(task)}
-      <div class="card-main">
-        <p class="card-action">${escapeHtml(task.next_action || task.raw_text)}</p>
-        <form class="card-body-edit" data-action="save-edit">
-          <label>Next action <input name="next_action" value="${escapeHtml(task.next_action || "")}" /></label>
-          <label>Person <input name="person" value="${escapeHtml(task.person || "")}" /></label>
-          <label>Project <input name="project" value="${escapeHtml(task.project || "")}" /></label>
-          <label>Category
-            <select name="category">${selectOptions(CATEGORY_OPTIONS, task.category)}</select>
-          </label>
-          <label>Status
-            <select name="status">${selectOptions(["open", "blocked", "done"], task.status)}</select>
-          </label>
-          <label>Due date <input type="date" name="due_date" value="${task.due_date || ""}" /></label>
-          <label>Blocked on <input name="blocked_on" value="${escapeHtml(task.blocked_on || "")}" /></label>
-          <label>Reference <input name="reference" value="${escapeHtml(task.reference || "")}" /></label>
-          <label>Recurrence
-            <select name="recurrence">${selectOptions(["none", "daily", "weekly", "monthly"], task.recurrence)}</select>
-          </label>
-          <div class="edit-actions">
-            <button type="submit" class="primary">Save</button>
-            <button type="button" data-action="cancel-edit">Cancel</button>
-          </div>
-        </form>
+function editForm(task) {
+  return `
+    <form class="card-body-edit" data-action="save-edit">
+      <label>Next action <input name="next_action" value="${escapeHtml(task.next_action || "")}" /></label>
+      <label>Person <input name="person" value="${escapeHtml(task.person || "")}" /></label>
+      <label>Project <input name="project" value="${escapeHtml(task.project || "")}" /></label>
+      <label>Category
+        <select name="category">${selectOptions(CATEGORY_OPTIONS, task.category)}</select>
+      </label>
+      <label>Status
+        <select name="status">${selectOptions(["open", "blocked", "done"], task.status)}</select>
+      </label>
+      <label>Due date <input type="date" name="due_date" value="${task.due_date || ""}" /></label>
+      <label>Blocked on <input name="blocked_on" value="${escapeHtml(task.blocked_on || "")}" /></label>
+      <label>Reference <input name="reference" value="${escapeHtml(task.reference || "")}" /></label>
+      <label>Recurrence
+        <select name="recurrence">${selectOptions(["none", "daily", "weekly", "monthly"], task.recurrence)}</select>
+      </label>
+      <div class="edit-actions">
+        <button type="submit" class="primary">Save</button>
+        <button type="button" data-action="cancel-edit">Cancel</button>
       </div>
-    </div>
-  `;
-  return card;
+    </form>`;
 }
 
 async function handleAction(action, rawId, cardEl) {
@@ -624,6 +649,14 @@ els.taskList.addEventListener("click", (e) => {
   if (!btn || btn.tagName !== "BUTTON") return;
   const card = e.target.closest(".card");
   if (!card) return;
+  if (btn.dataset.action === "toggle-menu") {
+    e.stopPropagation();
+    const menu = btn.nextElementSibling;
+    menu.hidden = !menu.hidden;
+    closeMenus(menu);
+    return;
+  }
+  closeMenus();
   handleAction(btn.dataset.action, card.dataset.id, card);
 });
 
@@ -723,6 +756,7 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
     els.captureInput.focus();
   }
+  if (e.key === "Escape") closeMenus();
   if (e.key === "Escape" && document.activeElement && document.activeElement.blur) {
     document.activeElement.blur();
   }
@@ -730,10 +764,12 @@ document.addEventListener("keydown", (e) => {
 
 (async function init() {
   renderTabs({ open: 0, blocked: 0, done: 0 });
+  updateListHeading();
   if (els.skeletonList) {
     els.skeletonList.remove();
     els.skeletonList = null;
   }
+  els.taskList.innerHTML = `<p class="list-empty">Pick a tab or a person to see follow-ups.</p>`;
   await loadHealth();
   // Task list stays empty until the user picks a tab or a person — only
   // counts and the People panel load up front.

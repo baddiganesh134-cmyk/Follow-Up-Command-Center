@@ -67,7 +67,8 @@ router.get("/", async (req, res) => {
   await lazyResetRecurringTasks();
 
   const { status, category, person, project, q, include_done, unparsed } = req.query;
-  let sql = "SELECT * FROM tasks WHERE 1=1";
+  let sql =
+    "SELECT tasks.*, (SELECT COUNT(*) FROM activity_log WHERE activity_log.task_id = tasks.id) AS notes_count FROM tasks WHERE 1=1";
   const params = [];
 
   if (status) {
